@@ -44,7 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomevault.app.model.Book
-import com.tomevault.app.model.SampleData
 import com.tomevault.app.ui.components.Bar
 import com.tomevault.app.ui.components.Cover
 import com.tomevault.app.ui.components.TopBar
@@ -63,6 +62,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun PlayerScreen(
     book: Book,
+    folderName: String,
     chapterIndex: Int,
     onBack: () -> Unit
 ) {
@@ -102,7 +102,7 @@ fun PlayerScreen(
             )
     ) {
         TopBar(
-            title = SampleData.findFolder(book.folderId)?.name ?: "",
+            title = folderName,
             sub = "Now Playing",
             onBack = onBack,
             right = { Text(text = "⌄", color = TextDim, fontSize = 12.sp) }

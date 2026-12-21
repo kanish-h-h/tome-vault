@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,8 +32,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -39,10 +43,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.tomevault.app.model.Book
-import com.tomevault.app.model.SampleData
 import com.tomevault.app.ui.components.Bar
 import com.tomevault.app.ui.components.Cover
 import com.tomevault.app.ui.screens.BookScreen
+import com.tomevault.app.ui.screens.FolderPickerScreen
 import com.tomevault.app.ui.screens.FolderScreen
 import com.tomevault.app.ui.screens.ListingScreen
 import com.tomevault.app.ui.screens.PlayerScreen
@@ -63,18 +67,27 @@ enum class TomeVaultDestination(val label: String, val icon: ImageVector) {
 }
 
 @Composable
-fun TomeVaultApp() {
+fun TomeVaultApp(vm: LibraryViewModel = viewModel()) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "vault"
+    val rootPath by vm.rootPath.collectAsState()
+    val folders by vm.folders.collectAsState()
+    val allBooks by vm.allBooks.collectAsState()
+    val scanning by vm.scanning.collectAsState()
     var miniBookId by remember { mutableStateOf<String?>(null) }
-    val miniBook = miniBookId?.let(SampleData::findBook)
+    val miniBook = miniBookId?.let { id -> allBooks.firstOrNull { it.id == id } }
 
     fun openFolder(id: String) = navController.navigate("folder/$id")
     fun openBook(id: String) = navController.navigate("book/$id")
     fun play(book: Book, chapter: Int = 1) {
         miniBookId = book.id
         navController.navigate("player/${book.id}/$chapter") { launchSingleTop = true }
+    }
+
+    if (rootPath == null) {
+        FolderPickerScreen(onFolderChosen = { vm.setRoot(it) })
+        return
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -85,6 +98,7 @@ fun TomeVaultApp() {
         ) {
             composable("vault") {
                 VaultScreen(
+                    vm = vm,
                     onOpenFolder = { openFolder(it.id) },
                     onOpenBook = { openBook(it.id) },
                     onPlay = { play(it) },
@@ -98,6 +112,7 @@ fun TomeVaultApp() {
                 val title = entry.arguments?.getString("title") ?: "All Items"
                 ListingScreen(
                     title = title,
+                    vm = vm,
                     onOpenBook = { openBook(it.id) },
                     onBack = { navController.popBackStack() }
                 )
@@ -106,10 +121,10 @@ fun TomeVaultApp() {
                 route = "folder/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.StringType })
             ) { entry ->
-                val folder = SampleData.findFolder(entry.arguments?.getString("id") ?: "")
-                folder?.let {
+                val folder = folders.firstOrNull { it.id == entry.arguments?.getString("id") }
+                if (folder != null) {
                     FolderScreen(
-                        folder = it,
+                        folder = folder,
                         onOpenBook = { openBook(it.id) },
                         onPlay = { play(it) },
                         onBack = { navController.popBackStack() }
@@ -120,10 +135,11 @@ fun TomeVaultApp() {
                 route = "book/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.StringType })
             ) { entry ->
-                val book = SampleData.findBook(entry.arguments?.getString("id") ?: "")
-                book?.let {
+                val book = allBooks.firstOrNull { it.id == entry.arguments?.getString("id") }
+                if (book != null) {
                     BookScreen(
-                        book = it,
+                        book = book,
+                        folderName = folders.firstOrNull { it.id == book.folderId }?.name ?: "",
                         onPlay = { b, ch -> play(b, ch) },
                         onBack = { navController.popBackStack() }
                     )
@@ -136,10 +152,11 @@ fun TomeVaultApp() {
                     navArgument("chapter") { type = NavType.IntType }
                 )
             ) { entry ->
-                val book = SampleData.findBook(entry.arguments?.getString("id") ?: "")
-                book?.let {
+                val book = allBooks.firstOrNull { it.id == entry.arguments?.getString("id") }
+                if (book != null && book.chapters.isNotEmpty()) {
                     PlayerScreen(
-                        book = it,
+                        book = book,
+                        folderName = folders.firstOrNull { it.id == book.folderId }?.name ?: "",
                         chapterIndex = entry.arguments?.getInt("chapter") ?: 1,
                         onBack = { navController.popBackStack() }
                     )
@@ -147,13 +164,26 @@ fun TomeVaultApp() {
             }
             composable("search") {
                 SearchScreen(
+                    vm = vm,
                     onOpenFolder = { openFolder(it.id) },
                     onOpenBook = { openBook(it.id) }
                 )
             }
         }
 
-        if (miniBook != null && currentRoute?.startsWith("player") != true) {
+        if (scanning) {
+            Text(
+                text = "Scanning your vault…",
+                color = Gold,
+                fontSize = 9.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PanelRaised)
+                    .padding(vertical = 6.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
+        if (miniBook != null && currentRoute.startsWith("player").not()) {
             MiniPlayer(
                 book = miniBook,
                 onOpen = { play(miniBook) }
@@ -167,7 +197,7 @@ fun TomeVaultApp() {
                 val selected = when (destination) {
                     TomeVaultDestination.Vault -> currentRoute == "vault"
                     TomeVaultDestination.Search -> currentRoute == "search"
-                    TomeVaultDestination.Player -> currentRoute?.startsWith("player") == true
+                    TomeVaultDestination.Player -> currentRoute.startsWith("player")
                 }
                 val enabled = destination != TomeVaultDestination.Player || miniBook != null
                 NavigationBarItem(
@@ -199,7 +229,7 @@ fun TomeVaultApp() {
                         Text(
                             text = destination.label,
                             fontSize = 7.5.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,
                             color = if (selected) Gold else TextDim
                         )
@@ -218,9 +248,9 @@ private fun MiniPlayer(book: Book, onOpen: () -> Unit) {
                 .fillMaxWidth()
                 .background(
                     Brush.horizontalGradient(listOf(PanelRaised, Panel)),
-                    androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
+                    RoundedCornerShape(6.dp)
                 )
-                .border(1.dp, GoldDim, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                .border(1.dp, GoldDim, RoundedCornerShape(6.dp))
                 .clickable(onClick = onOpen)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -232,7 +262,7 @@ private fun MiniPlayer(book: Book, onOpen: () -> Unit) {
                     text = book.title,
                     color = TextPrimary,
                     fontSize = 10.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(4.dp))
                 Bar(progress = if (book.progress > 0f) book.progress else 0.3f, height = 2)

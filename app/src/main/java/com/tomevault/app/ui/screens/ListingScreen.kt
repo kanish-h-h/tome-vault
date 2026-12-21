@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomevault.app.model.Book
-import com.tomevault.app.model.SampleData
 import com.tomevault.app.ui.components.Bar
 import com.tomevault.app.ui.components.Breadcrumb
 import com.tomevault.app.ui.components.Chip
@@ -41,12 +42,15 @@ import com.tomevault.app.ui.theme.TextPrimary
 @Composable
 fun ListingScreen(
     title: String,
+    vm: com.tomevault.app.ui.LibraryViewModel,
     onOpenBook: (Book) -> Unit,
     onBack: () -> Unit
 ) {
     var filter by rememberSaveable { mutableStateOf("all") }
-    val books = SampleData.allBooks.filter { b ->
-        val folder = SampleData.findFolder(b.folderId)
+    val folders by vm.folders.collectAsState()
+    val allBooks by vm.allBooks.collectAsState()
+    val books = allBooks.filter { b ->
+        val folder = folders.firstOrNull { it.id == b.folderId }
         filter == "all" || folder?.type == filter || folder?.id == filter
     }
 
@@ -63,7 +67,7 @@ fun ListingScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Chip(label = "All", active = filter == "all", onClick = { filter = "all" })
-            SampleData.folders.forEach { f ->
+            folders.forEach { f ->
                 Chip(label = f.name, active = filter == f.id, onClick = { filter = f.id })
             }
             Chip(label = "Audiobooks", active = filter == "audiobooks", onClick = { filter = "audiobooks" })
@@ -91,7 +95,7 @@ fun ListingScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = SampleData.findFolder(b.folderId)?.name ?: "",
+                        text = folders.firstOrNull { it.id == b.folderId }?.name ?: "",
                         color = TextDim,
                         fontSize = 7.5.sp,
                         fontStyle = FontStyle.Italic,

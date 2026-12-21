@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
@@ -29,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomevault.app.model.Book
 import com.tomevault.app.model.Folder
-import com.tomevault.app.model.SampleData
 import com.tomevault.app.ui.components.Bar
 import com.tomevault.app.ui.components.Cover
 import com.tomevault.app.ui.components.GoldButton
@@ -47,15 +48,18 @@ import com.tomevault.app.ui.theme.hsl
 
 @Composable
 fun VaultScreen(
+    vm: com.tomevault.app.ui.LibraryViewModel,
     onOpenFolder: (Folder) -> Unit,
     onOpenBook: (Book) -> Unit,
     onPlay: (Book) -> Unit,
     onListing: (String) -> Unit
 ) {
-    val cont = SampleData.allBooks.filter { it.progress > 0f && it.progress < 1f }
+    val folders by vm.folders.collectAsState()
+    val allBooks by vm.allBooks.collectAsState()
+    val cont = allBooks.filter { it.progress > 0f && it.progress < 1f }
     val featured = cont.firstOrNull()
-    val recent = listOf("cw", "ag", "dp", "s2", "md").mapNotNull(SampleData::findBook)
-    val pods = SampleData.allBooks.filter { SampleData.findFolder(it.folderId)?.type == "podcasts" }
+    val recent = allBooks.take(5)
+    val pods = allBooks.filter { b -> folders.firstOrNull { it.id == b.folderId }?.type == "podcasts" }
 
     Column(
         modifier = Modifier
@@ -64,10 +68,10 @@ fun VaultScreen(
             .verticalScroll(rememberScrollState())
     ) {
         Header()
-        featured?.let { FeaturedBanner(it, onOpenBook = onOpenBook, onPlay = onPlay) }
+        featured?.let { FeaturedBanner(it, folderName = folders.firstOrNull { f -> f.id == it.folderId }?.name ?: "", onOpenBook = onOpenBook, onPlay = onPlay) }
         Shelf(title = "CONTINUE LISTENING", onView = { onListing("Continue Listening") }) {
             cont.forEach { b ->
-                ShelfItem(b, subtitle = "${(b.progress * 100).toInt()}% · ${SampleData.findFolder(b.folderId)?.name}") {
+                ShelfItem(b, subtitle = "${(b.progress * 100).toInt()}% · ${folders.firstOrNull { f -> f.id == b.folderId }?.name}") {
                     onOpenBook(b)
                 }
             }
@@ -76,7 +80,7 @@ fun VaultScreen(
             recent.forEach { b -> ShelfItem(b, subtitle = b.author) { onOpenBook(b) } }
         }
         Shelf(title = "SERIES FOLDERS", onView = { onListing("All Items") }) {
-            SampleData.folders.forEach { f -> FolderCard(f) { onOpenFolder(f) } }
+            folders.forEach { f -> FolderCard(f) { onOpenFolder(f) } }
         }
         Shelf(title = "PODCASTS", onView = { onListing("Podcasts") }) {
             pods.forEach { b ->
@@ -124,7 +128,7 @@ private fun Header() {
 }
 
 @Composable
-private fun FeaturedBanner(book: Book, onOpenBook: (Book) -> Unit, onPlay: (Book) -> Unit) {
+private fun FeaturedBanner(book: Book, folderName: String, onOpenBook: (Book) -> Unit, onPlay: (Book) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -142,7 +146,7 @@ private fun FeaturedBanner(book: Book, onOpenBook: (Book) -> Unit, onPlay: (Book
         Cover(book = book, width = 82, height = 122)
         Column(Modifier.weight(1f)) {
             Text(
-                text = "▶ FEATURED · ${SampleData.findFolder(book.folderId)?.name?.uppercase()}",
+                text = "▶ FEATURED · ${folderName.uppercase()}",
                 color = Red,
                 fontSize = 8.sp,
                 fontWeight = FontWeight.Bold,

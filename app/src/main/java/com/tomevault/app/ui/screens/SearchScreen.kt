@@ -19,6 +19,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomevault.app.model.Book
 import com.tomevault.app.model.Folder
-import com.tomevault.app.model.SampleData
 import com.tomevault.app.ui.components.Chip
 import com.tomevault.app.ui.components.Cover
 import com.tomevault.app.ui.components.TopBar
@@ -46,18 +47,21 @@ import com.tomevault.app.ui.theme.TextPrimary
 
 @Composable
 fun SearchScreen(
+    vm: com.tomevault.app.ui.LibraryViewModel,
     onOpenFolder: (Folder) -> Unit,
     onOpenBook: (Book) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf("all") }
+    val folders by vm.folders.collectAsState()
+    val allBooks by vm.allBooks.collectAsState()
     val q = query.lowercase()
-    val folders = SampleData.folders.filter { f ->
+    val matchingFolders = folders.filter { f ->
         (type == "all" || f.type == type) && f.name.lowercase().contains(q)
     }
-    val folderIds = folders.map { it.id }.toSet()
-    val books = SampleData.allBooks.filter { b ->
-        (type == "all" || SampleData.findFolder(b.folderId)?.type == type) &&
+    val folderIds = matchingFolders.map { it.id }.toSet()
+    val books = allBooks.filter { b ->
+        (type == "all" || folders.firstOrNull { it.id == b.folderId }?.type == type) &&
             ("${b.title} ${b.author}").lowercase().contains(q) &&
             b.folderId !in folderIds
     }
@@ -111,9 +115,9 @@ fun SearchScreen(
                 Chip(label = "Podcasts", active = type == "podcasts", onClick = { type = "podcasts" })
             }
 
-            if (folders.isNotEmpty()) {
+            if (matchingFolders.isNotEmpty()) {
                 SectionHeader("FOLDERS")
-                folders.forEach { f ->
+                matchingFolders.forEach { f ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -157,7 +161,7 @@ fun SearchScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "${SampleData.findFolder(b.folderId)?.name} · ${b.author}",
+                                text = "${folders.firstOrNull { it.id == b.folderId }?.name} · ${b.author}",
                                 color = TextDim,
                                 fontSize = 8.5.sp,
                                 fontStyle = FontStyle.Italic,
@@ -170,7 +174,7 @@ fun SearchScreen(
                 }
             }
 
-            if (query.isNotEmpty() && folders.isEmpty() && books.isEmpty()) {
+            if (query.isNotEmpty() && matchingFolders.isEmpty() && books.isEmpty()) {
                 Text(
                     text = "No matches in your vault.",
                     color = TextDim,

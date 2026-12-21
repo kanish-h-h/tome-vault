@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomevault.app.model.Book
-import com.tomevault.app.model.SampleData
 import com.tomevault.app.ui.components.CircleMarker
 import com.tomevault.app.ui.components.Cover
 import com.tomevault.app.ui.components.GoldButton
@@ -47,11 +46,11 @@ import com.tomevault.app.ui.theme.TextPrimary
 @Composable
 fun BookScreen(
     book: Book,
+    folderName: String,
     onPlay: (Book, Int) -> Unit,
     onBack: () -> Unit
 ) {
     var tab by rememberSaveable { mutableStateOf("chapters") }
-    val folder = SampleData.findFolder(book.folderId)
 
     Column(
         modifier = Modifier
@@ -60,7 +59,7 @@ fun BookScreen(
             .verticalScroll(rememberScrollState())
     ) {
         TopBar(
-            title = folder?.name ?: "",
+            title = folderName,
             sub = book.title,
             onBack = onBack,
             right = { Text(text = "♡", color = Gold, fontSize = 12.sp) }

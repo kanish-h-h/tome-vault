@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,7 +70,7 @@ fun PlayerScreen(
     var playing by remember { mutableStateOf(true) }
     var pos by remember { mutableFloatStateOf(book.progress.takeIf { it > 0f } ?: 0.05f) }
     var showChapters by rememberSaveable { mutableStateOf(false) }
-    var rate by remember { mutableFloatState(1f) }
+    var rate by remember { mutableFloatStateOf(1f) }
     var sleepMinutes by remember { mutableStateOf<Int?>(null) }
     var sleepLeft by remember { mutableIntStateOf(0) }
     val bookmarks = remember { mutableStateListOf<Pair<Int, Float>>() }

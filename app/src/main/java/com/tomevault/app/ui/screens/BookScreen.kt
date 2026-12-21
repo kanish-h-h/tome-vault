@@ -120,8 +120,8 @@ fun BookScreen(
                     .border(1.dp, Line, RoundedCornerShape(4.dp)),
                 horizontalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                TabButton("chapters", "Chapters", tab) { tab = it }
-                TabButton("info", "Info", tab) { tab = it }
+                TabButton("chapters", "Chapters", tab, Modifier.weight(1f)) { tab = it }
+                TabButton("info", "Info", tab, Modifier.weight(1f)) { tab = it }
             }
             if (tab == "chapters") {
                 book.chapters.forEach { c ->
@@ -174,11 +174,10 @@ private fun PanelSquare(text: String) {
 }
 
 @Composable
-private fun TabButton(key: String, label: String, current: String, onSelect: (String) -> Unit) {
+private fun TabButton(key: String, label: String, current: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     val active = key == current
     Box(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .background(if (active) Background else PanelRaised)
             .clickable { onSelect(key) }
             .padding(vertical = 8.dp),

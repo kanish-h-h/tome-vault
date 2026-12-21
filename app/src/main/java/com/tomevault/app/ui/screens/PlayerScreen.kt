@@ -1,7 +1,11 @@
 package com.tomevault.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,146 +15,332 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tomevault.app.model.Book
+import com.tomevault.app.model.SampleData
+import com.tomevault.app.ui.components.Bar
+import com.tomevault.app.ui.components.Cover
+import com.tomevault.app.ui.components.TopBar
+import com.tomevault.app.ui.theme.Background
+import com.tomevault.app.ui.theme.Gold
+import com.tomevault.app.ui.theme.GoldDim
+import com.tomevault.app.ui.theme.Line
+import com.tomevault.app.ui.theme.PanelRaised
+import com.tomevault.app.ui.theme.Red
+import com.tomevault.app.ui.theme.RedDeep
 import com.tomevault.app.ui.theme.TextDim
+import com.tomevault.app.ui.theme.TextPrimary
+import com.tomevault.app.ui.theme.TrackDark
+import kotlinx.coroutines.delay
 
 @Composable
-fun PlayerScreen(modifier: Modifier = Modifier) {
-    var playing by remember { mutableStateOf(false) }
-    var speed by remember { mutableFloatStateOf(1f) }
+fun PlayerScreen(
+    book: Book,
+    chapterIndex: Int,
+    onBack: () -> Unit
+) {
+    var playing by remember { mutableStateOf(true) }
+    var pos by remember { mutableFloatStateOf(book.progress.takeIf { it > 0f } ?: 0.05f) }
+    var showChapters by rememberSaveable { mutableStateOf(false) }
+    var rate by remember { mutableFloatState(1f) }
     var sleepMinutes by remember { mutableStateOf<Int?>(null) }
+    var sleepLeft by remember { mutableIntStateOf(0) }
+    val bookmarks = remember { mutableStateListOf<Pair<Int, Float>>() }
+    val chapter = book.chapters[(chapterIndex - 1).coerceIn(0, book.chapters.lastIndex)]
+
+    LaunchedEffect(playing) {
+        while (playing) {
+            delay(150)
+            pos = if (pos >= 1f) 0f else pos + 0.002f
+        }
+    }
+    LaunchedEffect(sleepMinutes) {
+        if (sleepMinutes == null) return@LaunchedEffect
+        sleepLeft = sleepMinutes ?: 0
+        while (sleepLeft > 0) {
+            delay(3000)
+            sleepLeft -= 1
+        }
+        playing = false
+        sleepMinutes = null
+    }
 
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF1c1a14), Background)
+                )
+            )
     ) {
-        Text(
-            text = "Now Playing",
-            style = MaterialTheme.typography.labelMedium,
-            color = TextDim,
-            modifier = Modifier.padding(top = 32.dp)
+        TopBar(
+            title = SampleData.findFolder(book.folderId)?.name ?: "",
+            sub = "Now Playing",
+            onBack = onBack,
+            right = { Text(text = "⌄", color = TextDim, fontSize = 12.sp) }
         )
-        Text(
-            text = "No book loaded",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(top = 8.dp)
-        )
-        Spacer(Modifier.height(32.dp))
-        Box(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = "COVER", style = MaterialTheme.typography.labelMedium, color = TextDim)
-        }
-        Spacer(Modifier.height(32.dp))
-        Slider(value = 0f, onValueChange = {}, modifier = Modifier.fillMaxWidth())
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(text = "00:00", style = MaterialTheme.typography.labelMedium, color = TextDim)
-            Text(text = "--:--", style = MaterialTheme.typography.labelMedium, color = TextDim)
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            IconButton(onClick = {}) {
-                Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous chapter")
-            }
-            IconButton(onClick = {}) {
-                Icon(Icons.Filled.Replay10, contentDescription = "Back 15 seconds")
-            }
-            IconButton(onClick = { playing = !playing }) {
-                Icon(
-                    if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (playing) "Pause" else "Play",
-                    modifier = Modifier.size(40.dp),
-                    tint = MaterialTheme.colorScheme.primary
+            Spacer(Modifier.height(20.dp))
+            Box {
+                Cover(book = book, width = 170, height = 255)
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clip(CircleShape)
+                        .background(Gold.copy(alpha = 0.08f))
                 )
             }
-            IconButton(onClick = {}) {
-                Icon(Icons.Filled.SkipNext, contentDescription = "Next chapter")
-            }
-            IconButton(onClick = {}) {
-                Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Chapters")
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            IconButton(onClick = { speed = if (speed >= 2f) 0.5f else speed + 0.25f }) {
-                Icon(Icons.Filled.Speed, contentDescription = "Playback speed")
-            }
+            Spacer(Modifier.height(16.dp))
             Text(
-                text = String.format("%.2fx", speed),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onBackground
+                text = book.title,
+                color = TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Serif,
+                textAlign = TextAlign.Center
             )
-            IconButton(onClick = { sleepMinutes = nextSleepOption(sleepMinutes) }) {
-                Icon(Icons.Filled.Bedtime, contentDescription = "Sleep timer")
-            }
             Text(
-                text = sleepMinutes?.let { "$it min" } ?: "SLEEP",
-                style = MaterialTheme.typography.labelMedium,
-                color = TextDim
+                text = book.author,
+                color = TextDim,
+                fontSize = 10.sp,
+                fontStyle = FontStyle.Italic
             )
-            IconButton(onClick = {}) {
-                Icon(Icons.Filled.Bookmark, contentDescription = "Add bookmark")
+            Spacer(Modifier.height(20.dp))
+            SeekBar(progress = pos, onSeek = { pos = it })
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                val seconds = (pos * 1800).toInt()
+                Text(
+                    text = "%d:%02d".format(seconds / 60, seconds % 60),
+                    color = TextDim,
+                    fontSize = 9.sp
+                )
+                Text(
+                    text = chapter.t,
+                    color = Gold,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(text = chapter.dur, color = TextDim, fontSize = 9.sp)
             }
+            Spacer(Modifier.height(20.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                Text(text = "⟲15", color = TextDim, fontSize = 13.sp)
+                Text(text = "⏮", color = Gold, fontSize = 17.sp)
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(Red, RedDeep)))
+                        .border(2.dp, Gold, CircleShape)
+                        .clickable { playing = !playing },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (playing) "❚❚" else "▶",
+                        color = TextPrimary,
+                        fontSize = 20.sp
+                    )
+                }
+                Text(text = "⏭", color = Gold, fontSize = 17.sp)
+                Text(text = "15⟳", color = TextDim, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(16.dp))
+            Box(
+                modifier = Modifier
+                    .background(PanelRaised, RoundedCornerShape(4.dp))
+                    .border(1.dp, Line, RoundedCornerShape(4.dp))
+                    .clickable { showChapters = !showChapters }
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "☰ CHAPTERS ${if (showChapters) "▲" else "▼"}",
+                    color = Gold,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+            AnimatedVisibility(visible = showChapters) {
+                Column(Modifier.fillMaxWidth()) {
+                    book.chapters.forEach { c ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (c.n == chapter.n) Gold.copy(alpha = 0.07f) else Color.Transparent)
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (c.n == chapter.n) "▶" else c.n.toString(),
+                                color = if (c.n == chapter.n) Gold else GoldDim,
+                                fontSize = 8.5.sp,
+                                modifier = Modifier.width(16.dp)
+                            )
+                            Text(
+                                text = c.t,
+                                color = if (c.n == chapter.n) TextPrimary else TextDim,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(text = c.dur, color = TextDim, fontSize = 8.5.sp)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                UtilityBox(
+                    label = "RATE",
+                    value = String.format("%.2f×", rate),
+                    active = true,
+                    onClick = { rate = if (rate >= 2f) 1f else rate + 0.25f }
+                )
+                UtilityBox(
+                    label = "SLEEP",
+                    value = if (sleepMinutes != null) "${sleepLeft}m" else "OFF",
+                    active = sleepMinutes != null,
+                    onClick = {
+                        sleepMinutes = when (sleepMinutes) {
+                            null -> 15
+                            15 -> 30
+                            30 -> 60
+                            60 -> 5
+                            else -> null
+                        }
+                    }
+                )
+                UtilityBox(
+                    label = "BOOKMARK",
+                    value = if (bookmarks.isEmpty()) "☆" else "★ ${bookmarks.size}",
+                    active = bookmarks.isNotEmpty(),
+                    onClick = { bookmarks.add(chapter.n to pos) }
+                )
+            }
+            if (bookmarks.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "BOOKMARKS",
+                        color = TextDim,
+                        fontSize = 8.sp,
+                        letterSpacing = 0.8.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    bookmarks.forEach { (ch, at) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(text = "★", color = Gold, fontSize = 9.sp)
+                            Text(
+                                text = "Ch. $ch · at ${(at * 100).toInt()}%",
+                                color = TextPrimary,
+                                fontSize = 9.5.sp
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(24.dp))
-        LinearProgressIndicator(
-            progress = { 0f },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Text(
-            text = "Bookmarks will be listed here",
-            style = MaterialTheme.typography.labelMedium,
-            color = TextDim,
-            modifier = Modifier.padding(top = 12.dp)
-        )
     }
 }
 
-private fun nextSleepOption(current: Int?): Int? = when (current) {
-    null -> 15
-    15 -> 30
-    30 -> 60
-    60 -> 5
-    else -> null
+@Composable
+private fun SeekBar(progress: Float, onSeek: (Float) -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(20.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    onSeek((offset.x / size.width).coerceIn(0f, 1f))
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .background(TrackDark, RoundedCornerShape(3.dp))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .height(5.dp)
+                    .background(Brush.horizontalGradient(listOf(Red, Gold)))
+            )
+        }
+    }
+}
+
+@Composable
+private fun UtilityBox(label: String, value: String, active: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .background(PanelRaised, RoundedCornerShape(4.dp))
+            .border(1.dp, Line, RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            color = TextDim,
+            fontSize = 6.5.sp,
+            letterSpacing = 1.sp
+        )
+        Text(
+            text = value,
+            color = if (active) Gold else TextDim,
+            fontSize = 10.sp
+        )
+    }
 }
